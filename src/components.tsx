@@ -1,5 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { fileUrl } from './supabase';
+import type { PhotoItem, ProjectItem, VideoItem } from './data';
 
 export type Tab = 'vid' | 'pho' | 'gfx';
 
@@ -63,19 +65,21 @@ const Contact = ({ text }: { text: string }) => (
   </div>
 );
 
-function BeforeAfter({ i }: { i: number }) {
+function BeforeAfter({ title, before, after }: { title: string; before?: string; after?: string }) {
   const move = (e: FormEvent<HTMLInputElement>) => {
     const el = e.currentTarget;
     el.parentElement?.style.setProperty('--p', `${el.value}%`);
   };
+  const img = (u?: string): CSSProperties | undefined =>
+    u ? { backgroundImage: `url("${u}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined;
   return (
     <div className="box">
       <div className="ba">
-        <div className="b a1">BEFORE</div>
-        <div className="b a2">AFTER</div>
-        <input type="range" min={0} max={100} defaultValue={50} aria-label="Before and after slider" onInput={move} />
+        <div className="b a1" style={img(before)}>{before ? '' : 'BEFORE'}</div>
+        <div className="b a2" style={img(after)}>{after ? '' : 'AFTER'}</div>
+        <input type="range" min={0} max={100} defaultValue={50} aria-label={`Before and after slider for ${title}`} onInput={move} />
       </div>
-      <b>Photo Edit {i}</b>
+      <b>{title}</b>
     </div>
   );
 }
@@ -85,8 +89,31 @@ const cls = (on: boolean) => 'world' + (on ? ' on' : '');
 
 const TAGS = ['React', 'TypeScript', 'CSS'];
 const SKILLS = ['HTML', 'CSS', 'JavaScript', 'TypeScript', 'React', 'Node.js', 'Git', 'VS Code'];
+const SAMPLE_PROJECTS: ProjectItem[] = [1, 2, 3, 4].map((i) => ({
+  id: `sample-${i}`, title: `Project Name ${i}`, repo_url: '#', tags: TAGS, screenshots: [],
+  description: 'Short description of what this project does and why it matters.',
+}));
 
-export function Whitespace({ on, onResume, onWake }: WorldProps) {
+function Shots({ shots, title }: { shots: string[]; title: string }) {
+  const [i, setI] = useState(0);
+  if (!shots.length) return <div className="shot">Screenshot</div>;
+  const n = shots.length;
+  return (
+    <div>
+      <img className="shotimg" src={fileUrl(shots[i])} alt={`${title} screenshot ${i + 1} of ${n}`} loading="lazy" />
+      {n > 1 && (
+        <div className="shotnav">
+          <button className="px" onClick={() => setI((i + n - 1) % n)} aria-label="Previous screenshot">◀</button>
+          <span>{i + 1} / {n}</span>
+          <button className="px" onClick={() => setI((i + 1) % n)} aria-label="Next screenshot">▶</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Whitespace({ on, onResume, onWake, projects }: WorldProps & { projects: ProjectItem[] }) {
+  const cards = projects.length ? projects : SAMPLE_PROJECTS;
   return (
     <section id="white" className={cls(on)}>
       <canvas id="wc" aria-hidden="true" />
@@ -100,14 +127,13 @@ export function Whitespace({ on, onResume, onWake }: WorldProps) {
         </div>
         <h2>Projects</h2>
         <div className="grid">
-          {[1, 2, 3, 4].map((i) => (
-            <div className="box" key={i}>
-              <div className="shot">Screenshot {i}</div>
-              <h3 style={{ fontSize: 11, margin: '0 0 8px' }}>Project Name {i}</h3>
-              <p style={{ margin: '0 0 8px' }}>Short description of what this project does and why it matters.</p>
-              <div>{TAGS.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
-              <a className="px lnk" href="#">Live demo</a>
-              <a className="px lnk" href="#">GitHub</a>
+          {cards.map((p) => (
+            <div className="box" key={p.id}>
+              <Shots shots={p.screenshots} title={p.title} />
+              <h3 style={{ fontSize: 11, margin: '0 0 8px' }}>{p.title}</h3>
+              <p style={{ margin: '0 0 8px' }}>{p.description}</p>
+              <div>{p.tags.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
+              <a className="px lnk" href={p.repo_url} target="_blank" rel="noopener noreferrer">View on GitHub</a>
             </div>
           ))}
         </div>
@@ -122,7 +148,7 @@ export function Whitespace({ on, onResume, onWake }: WorldProps) {
 const TABS: ReadonlyArray<readonly [Tab, string]> = [['vid', 'Videos'], ['pho', 'Photo edits'], ['gfx', 'Graphics']];
 const GFX = ['#ffb6e0', '#9be7ff', '#c9b6ff', '#fff2a8'];
 
-export function Headspace({ on, onResume, onWake }: WorldProps) {
+export function Headspace({ on, onResume, onWake, videos, photos }: WorldProps & { videos: VideoItem[]; photos: PhotoItem[] }) {
   const [tab, setTab] = useState<Tab>('vid');
   const pan = (k: Tab) => 'grid pan' + (tab === k ? ' on' : '');
   return (
@@ -136,11 +162,31 @@ export function Headspace({ on, onResume, onWake }: WorldProps) {
           ))}
         </div>
         <div className={pan('vid')}>
-          {[1, 2, 3].map((i) => (
-            <div className="box" key={i}><div className="vid">YouTube video {i}</div><b>Video Title {i}</b></div>
-          ))}
+          {videos.length
+            ? videos.map((v) => (
+                <div className="box" key={v.id}>
+                  <div className="vidwrap">
+                    <iframe
+                      src={`https://www.youtube-nocookie.com/embed/${v.youtube_id}`}
+                      title={v.title}
+                      loading="lazy"
+                      allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                      allowFullScreen
+                      referrerPolicy="strict-origin-when-cross-origin"
+                    />
+                  </div>
+                  <b>{v.title}</b>
+                </div>
+              ))
+            : [1, 2, 3].map((i) => (
+                <div className="box" key={i}><div className="vid">YouTube video {i}</div><b>Video Title {i}</b></div>
+              ))}
         </div>
-        <div className={pan('pho')}>{[1, 2].map((i) => <BeforeAfter key={i} i={i} />)}</div>
+        <div className={pan('pho')}>
+          {photos.length
+            ? photos.map((p) => <BeforeAfter key={p.id} title={p.title} before={fileUrl(p.before_path)} after={fileUrl(p.after_path)} />)
+            : [1, 2].map((i) => <BeforeAfter key={i} title={`Photo Edit ${i}`} />)}
+        </div>
         <div className={pan('gfx')}>
           {GFX.map((c, i) => (
             <div className="box" key={c}><div className="gt" style={{ background: c }}>Graphic {i + 1}</div></div>

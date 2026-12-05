@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { initEngine, type Engine, type View, type ViewRef, type World } from './engine';
 import { Headspace, Line, Resume, Whitespace } from './components';
+import { useContent } from './data';
 
 const GRAD = 'linear-gradient(135deg,#ffb6e0,#9be7ff,#c9b6ff)';
 const CHOICES: ReadonlyArray<readonly [World, string]> = [
@@ -16,6 +17,7 @@ export default function App() {
   const [resume, setResume] = useState(false);
   const [fade, setFade] = useState<CSSProperties>({ opacity: 0 });
   const eng = useRef<Engine | null>(null);
+  const { content } = useContent();
   view.v = scene;
 
   useEffect(() => {
@@ -35,6 +37,7 @@ export default function App() {
       },
       view
     );
+    return () => eng.current?.stop();
   }, []);
 
   const pick = (k: World) => {
@@ -87,8 +90,8 @@ export default function App() {
         <p className="hint">Pick a dream. Jed will fall asleep and take you there.</p>
       </main>
       <div id="fade" style={fade} />
-      <Whitespace on={scene === 'white'} onResume={openResume} onWake={wake} />
-      <Headspace on={scene === 'head'} onResume={openResume} onWake={wake} />
+      <Whitespace on={scene === 'white'} onResume={openResume} onWake={wake} projects={content.projects} />
+      <Headspace on={scene === 'head'} onResume={openResume} onWake={wake} videos={content.videos} photos={content.photos} />
       {resume && <Resume onClose={() => setResume(false)} />}
     </>
   );

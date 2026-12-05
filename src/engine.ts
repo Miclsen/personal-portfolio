@@ -13,11 +13,14 @@ export interface Engine {
   hover: (v: World | null) => void;
   go: (k: World) => void;
   wake: () => void;
+  /** Stop all animation loops (call when React unmounts the scene). */
+  stop: () => void;
 }
 
 const cvs = (id: string): HTMLCanvasElement => document.getElementById(id) as HTMLCanvasElement;
 
 export function initEngine(EV: EngineEvents, VIEW: ViewRef): Engine {
+  let alive = true;
 // canvas
 const cv=cvs('cv'),g=cv.getContext('2d')!;
 const R=(x:number,y:number,w:number,h:number,c:string)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)};
@@ -73,6 +76,7 @@ function sit(e:number):void{const x=123,y=60,up=e<2,ey=e<1.6;
  if(up){R(x-2,y+1,2,9,WH);R(x+9,y+1,2,9,WH);R(x-2,y-1,2,2,SK);R(x+9,y-1,2,2,SK)}else{R(x-2,y+10,2,6,WH);R(x+9,y+10,2,6,WH)}
  R(114,76,28,17,'#a98be0');R(114,76,28,3,'#c9b6ff')}
 function frame(ms:number):void{
+ if(!alive)return;
  const t=ms/1000,e=t-t0;
  room(t);
  if(messy&&st!='sleep'&&st!='go'){R(114,81,28,12,'#a98be0');R(114,81,28,2,'#c9b6ff')}
@@ -101,6 +105,7 @@ const hc=cvs('hc'),h=hc.getContext('2d')!,W=200,H=125;hc.width=W;hc.height=H;
 const B=(x:number,y:number,w:number,ht:number,c:string)=>{h.fillStyle=c;h.fillRect(x|0,y|0,w,ht)};
 const ell=(cx:number,cy:number,rx:number,ry:number,c:string)=>{h.fillStyle=c;for(let y=-ry;y<=ry;y++){const w=Math.floor(rx*Math.sqrt(1-y*y/(ry*ry)));h.fillRect((cx-w)|0,(cy+y)|0,2*w+1,1)}};
 function headBG(ms:number):void{
+ if(!alive)return;
  requestAnimationFrame(headBG);
  if(VIEW.v!=='head')return;
  const t=ms/1000;
@@ -136,6 +141,7 @@ const GL:Record<string,string[]>={'{':['.##','.#.','##.','.#.','.##'],'}':['##.'
 const gl=(s:string,x:number,y:number,c:string)=>{[...s].forEach((ch,i)=>{const m=GL[ch];if(m)m.forEach((row,ry)=>[...row].forEach((v,rx)=>v=='#'&&P(x+i*4+rx,y+ry,1,1,c)))})};
 const TK=[['</>',.08,6,.1],['{}',.22,4,.5],['0110',.35,7,.8],['();',.5,5,.3],['=>',.63,6,.65],['1',.75,4,.9],['{ }',.88,5,.2],['</>',.95,7,.55],['1010',.15,5,.7],['()',.42,4,.05],['0',.58,6,.4],['};',.82,5,.95]] as const;
 function whiteBG(ms:number):void{
+ if(!alive)return;
  requestAnimationFrame(whiteBG);
  if(VIEW.v!=='white')return;
  const t=ms/1000,W=wc.width;
@@ -185,5 +191,6 @@ requestAnimationFrame(whiteBG);
       hover = null; choice = { k }; messy = 0; st = 'go'; t0 = performance.now() / 1000;
     },
     wake: () => { st = 'wake'; t0 = performance.now() / 1000; choice = null; },
+    stop: () => { alive = false; removeEventListener('resize', wsize); },
   };
 }
